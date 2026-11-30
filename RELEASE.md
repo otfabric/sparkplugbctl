@@ -1,5 +1,21 @@
 # sparkplugbctl Releases
 
+## v0.7.1
+
+**Date:** 2026-11-30
+**Previous release:** v0.7.0
+
+No command or flag is added or changed; exit codes and the JSON output are unchanged.
+
+### Changed
+
+- Built on go-sparkplugb v0.9.0 (was v0.8.0) (go-sparkplugb RELEASE.md, v0.9.0). The library adds decision points (`edge.Config.AuthorizeCommand`, `host`/`app` `Config.AuthorizeNode`) and fact reports (`OnCommand`, `OnHostState`, `OnNodeEvent`); sparkplugbctl sets none of them, so `edge` still accepts every NCMD and DCMD and `host` and `app` still admit every edge node, as before.
+- `edge`: an NCMD or DCMD that the transport delivers after the node has disconnected (while the command ends) is now ignored by the library: no `NCMD received` or `DCMD for …` line on stderr and no rebirth for it. Commands received while connected are printed as before.
+- The MQTT password in the edge node, host and application configurations is printed as `[redacted]` if a configuration is ever formatted; sparkplugbctl does not print them, so its output does not change.
+- The release workflow uses go-binary-release.yml v3.9.0, which refuses release notes marked as a draft.
+
+---
+
 ## v0.7.0
 
 **Date:** 2026-11-16
