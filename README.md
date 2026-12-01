@@ -258,6 +258,11 @@ Shutting down host...
 Disconnected
 ```
 
+`host` prints one `[NDEATH]` per death of an edge node. A second NDEATH of an
+edge node that is already offline is not printed: the will that the broker
+publishes after an MQTT 5.0 edge node's own NDEATH and its DISCONNECT with
+reason code 0x04 (Sparkplug B 3.0, 6.4.25), or the same NDEATH delivered twice.
+
 ### app
 
 Run a Sparkplug B application that subscribes to all Sparkplug B traffic and
@@ -293,6 +298,9 @@ Shutting down application...
 [INFO]  application state: disconnected -> closed
 Disconnected
 ```
+
+As with `host`, a second NDEATH of an edge node that is already offline is not
+printed, in text or JSON.
 
 ### publish
 
