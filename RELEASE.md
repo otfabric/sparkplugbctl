@@ -1,5 +1,24 @@
 # sparkplugbctl Releases
 
+## v0.8.0
+
+**Date:** 2026-12-01
+**Previous release:** v0.7.1
+
+Built on go-sparkplugb v0.10.0 (was v0.9.0) (go-sparkplugb RELEASE.md, v0.10.0). `host` and `app` print one death per death of an edge node. No command, flag or exit code is added or changed, and the format of the JSON lines is unchanged.
+
+### Breaking
+
+- **`host`, `app`: a second NDEATH of an edge node that is already offline is no longer printed,** in text (`[NDEATH] g/n`) or with `app --json` (`"type":"NDEATH"`). Such a second NDEATH is the will that the broker publishes after an MQTT 5.0 edge node's own NDEATH and its DISCONNECT with reason code 0x04 (Sparkplug B 3.0, 6.4.25), or the same NDEATH delivered twice. go-sparkplugb v0.10.0 ignores it, and v0.2.0 of its `mqtt5` module sends that DISCONNECT, so edge nodes built on it now cause such a will. Before, sparkplugbctl printed two `[NDEATH]` lines, or two JSON lines, for one death. Who notices: scripts that count NDEATH lines of `app --json` or of the text output. Restore path: none; the second line did not report a second death. README.md and docs/json-output.md say so; `TestSecondNDEATHPrintedOnce` checks it for `host`, `app` and `app --json`.
+
+### Changed
+
+- `edge`, `host`, `app`: when the connection is lost while the command connects (after the CONNECT, during the subscriptions), the command now ends with exit 4 (`transport`) and `connect: …`, an error that matches go-sparkplugb's `mqtt.ErrConnectionLost`. Before, it could print that it was connected and go on with a connection that had ended, with no further notice.
+- `edge --primary-host`: stopping the command (Ctrl+C) while the node walks to the primary host after an offline STATE ends the walk; the node does not connect again before the command exits. A STATE or command delivered late, for a connection that has ended, is ignored and causes no birth or `NCMD received` line.
+- sparkplugbctl uses go-sparkplugb's MQTT 3.1.1 transport (`PahoTransport`), so `edge` still ends its connection with a plain DISCONNECT, after its NDEATH, and the publisher identity of the library's decision points stays unresolved; sparkplugbctl sets no decision point.
+
+---
+
 ## v0.7.1
 
 **Date:** 2026-11-30

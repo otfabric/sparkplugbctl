@@ -75,7 +75,9 @@ STATE messages, which are JSON and not Protobuf on the wire:
 
 ## `app`
 
-One line per lifecycle or data event:
+One line per lifecycle or data event; one `NDEATH` line per death of an edge
+node (a second NDEATH of an edge node that is already offline, such as the will
+of an MQTT 5.0 edge node, has no line):
 
 | Field | Type | Meaning |
 |---|---|---|
