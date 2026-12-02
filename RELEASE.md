@@ -1,5 +1,18 @@
 # sparkplugbctl Releases
 
+## v0.8.1
+
+**Date:** 2026-12-02
+**Previous release:** v0.8.0
+
+Built on go-sparkplugb v0.10.1 (was v0.10.0) (go-sparkplugb RELEASE.md, v0.10.1). No command, flag, exit code or output format changes.
+
+### Fixed
+
+- **`edge`: a data race between closing the edge node and a publish that fails** (go-sparkplugb v0.10.1). A failed birth, data or device-death publish, or rebirth, that ran concurrently with `Close` read the node's closed state without its lock. The error returned is unchanged.
+
+---
+
 ## v0.8.0
 
 **Date:** 2026-12-01
