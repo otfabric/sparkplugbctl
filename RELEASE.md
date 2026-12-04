@@ -1,5 +1,26 @@
 # sparkplugbctl Releases
 
+## v0.9.0
+
+**Date:** 2026-12-04
+**Previous release:** v0.8.1
+
+A `--tls-*` flag with a broker URL that connects without TLS is refused instead of warned about. A minor release: a command line that connected before now exits with an error. Still built on go-sparkplugb v0.10.1.
+
+### Breaking
+
+- **`listen`, `publish`, `edge`, `host`, `app`: a `--tls-*` flag with a broker URL that connects without TLS is refused.** `--tls-ca`, `--tls-cert` or `--tls-key`, or one of the variables `SPARKPLUGBCTL_TLS_CA`, `SPARKPLUGBCTL_TLS_CERT`, `SPARKPLUGBCTL_TLS_KEY`, together with a `tcp://`, `mqtt://`, `ws://` or `unix://` broker URL, or one without a scheme, now ends the command with exit `2` (usage) before it connects. The error names the flags, the URL (its password as `xxxxx`) and its TLS form: `--tls-ca cannot be used with the URL tcp://broker:1883: a tcp:// URL connects without TLS; give a tls:// URL (tls://broker:1883) to connect with TLS` (`wss://` for a `ws://` URL). Before, since v0.6.0, the command printed a warning on stderr and connected without TLS, sending its username, password and messages in clear. Who notices: scripts and shells that set a `--tls-*` flag or variable with such a URL. Remedy: to connect with TLS, give a TLS broker URL (`tls://`, `ssl://`, `mqtts://`, `wss://`, `mqtt+ssl://` or `tcps://`); to connect without TLS, drop the `--tls-*` flags and unset their variables.
+
+### Documentation
+
+- README.md, SECURITY.md and docs/exitcodes.md: the refusal, its exit code and the remedy.
+
+### Tests
+
+- `TestTLSFlagsRefusedBeforeConnecting`: each `--tls-*` flag, and each variable, with a `tcp://` and a `ws://` URL to a listener that records the connections made to it, for every command that connects: exit 2, the error, and no connection. `TestTLSFlagsWithoutTLSScheme`: the error for each scheme, a URL with a password, and every flag together. `TestTLSFlagsWithTLSURL`: the flags with a `tls://`, `ssl://` and `wss://` URL still connect, for every command. Against v0.8.1, `TestTLSFlagsRefusedBeforeConnecting` fails: each command connects without TLS.
+
+---
+
 ## v0.8.1
 
 **Date:** 2026-12-02

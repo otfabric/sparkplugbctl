@@ -3,64 +3,144 @@
 package cmd
 
 import (
-	"bytes"
 	"context"
+	"fmt"
+	"net"
 	"strings"
 	"testing"
 )
 
-// TestTLSFlagsWithoutTLSScheme checks that each --tls-* flag set with a
-// broker URL whose scheme connects without TLS is named in a warning on
-// stderr with that scheme, and that a TLS scheme gives no warning.
+// TestTLSFlagsWithoutTLSScheme: a --tls-* flag with a broker URL whose
+// scheme connects without TLS is refused, naming the flags, the URL and its
+// TLS form; with a TLS scheme, or without a --tls-* flag, nothing is refused.
 func TestTLSFlagsWithoutTLSScheme(t *testing.T) {
 	defer func(b, c, k, a string) { brokerURL, tlsCert, tlsKey, tlsCA = b, c, k, a }(brokerURL, tlsCert, tlsKey, tlsCA)
 	for _, c := range []struct {
-		url, scheme string
-		tls         bool
+		url  string
+		want string // the error for --tls-ca, empty for none
 	}{
-		{"tcp://broker:1883", "tcp", false},
-		{"mqtt://broker:1883", "mqtt", false},
-		{"TCP://broker:1883", "tcp", false},
-		{"broker:1883", "tcp", false},
-		{":1883", "tcp", false},
-		{"ws://broker:9001/mqtt", "ws", false},
-		{"unix:///run/mqtt.sock", "unix", false},
-		{"tls://broker:8883", "tls", true},
-		{"ssl://broker:8883", "ssl", true},
-		{"mqtts://broker:8883", "mqtts", true},
-		{"mqtt+ssl://broker:8883", "mqtt+ssl", true},
-		{"tcps://broker:8883", "tcps", true},
-		{"wss://broker:443/mqtt", "wss", true},
+		{"tcp://broker:1883", "--tls-ca cannot be used with the URL tcp://broker:1883: a tcp:// URL connects without TLS; give a tls:// URL (tls://broker:1883) to connect with TLS"},
+		{"mqtt://broker:1883", "--tls-ca cannot be used with the URL mqtt://broker:1883: a mqtt:// URL connects without TLS; give a tls:// URL (tls://broker:1883) to connect with TLS"},
+		{"TCP://broker:1883", "--tls-ca cannot be used with the URL TCP://broker:1883: a tcp:// URL connects without TLS; give a tls:// URL (tls://broker:1883) to connect with TLS"},
+		{"broker:1883", "--tls-ca cannot be used with the URL broker:1883: a tcp:// URL connects without TLS; give a tls:// URL (tls://broker:1883) to connect with TLS"},
+		{":1883", "--tls-ca cannot be used with the URL :1883: a tcp:// URL connects without TLS; give a tls:// URL (tls://127.0.0.1:1883) to connect with TLS"},
+		{"ws://broker:9001/mqtt", "--tls-ca cannot be used with the URL ws://broker:9001/mqtt: a ws:// URL connects without TLS; give a wss:// URL (wss://broker:9001/mqtt) to connect with TLS"},
+		{"unix:///run/mqtt.sock", "--tls-ca cannot be used with the URL unix:///run/mqtt.sock: a unix:// URL connects without TLS; give a tls:// URL to connect with TLS"},
+		{"tcp://u:secret@broker:1883", "--tls-ca cannot be used with the URL tcp://u:xxxxx@broker:1883: a tcp:// URL connects without TLS; give a tls:// URL (tls://u:xxxxx@broker:1883) to connect with TLS"},
+		{"tls://broker:8883", ""},
+		{"ssl://broker:8883", ""},
+		{"mqtts://broker:8883", ""},
+		{"mqtt+ssl://broker:8883", ""},
+		{"tcps://broker:8883", ""},
+		{"wss://broker:443/mqtt", ""},
+		{"tcp://u:s%zz@broker", ""}, // does not parse: the MQTT client refuses it
 	} {
-		for _, flags := range [][3]string{{"", "", "ca.pem"}, {"cert.pem", "key.pem", ""}, {"cert.pem", "", ""}, {"", "", ""}} {
-			brokerURL, tlsCert, tlsKey, tlsCA = c.url, flags[0], flags[1], flags[2]
-			var stderr bytes.Buffer
-			warnTLSScheme(&stderr)
-			for i, name := range []string{"tls-cert", "tls-key", "tls-ca"} {
-				line := "warning: --" + name + " has no effect with a " + c.scheme + ":// broker URL, which connects without TLS"
-				want := !c.tls && flags[i] != ""
-				if got := strings.Contains(stderr.String(), line); got != want {
-					t.Errorf("%s with %v: warning for --%s %t, want %t: %q", c.url, flags, name, got, want, stderr.String())
-				}
-			}
-			if c.tls && stderr.Len() != 0 {
-				t.Errorf("%s: %q", c.url, stderr.String())
-			}
+		brokerURL, tlsCert, tlsKey, tlsCA = c.url, "", "", "ca.pem"
+		err := checkTLSScheme()
+		if got := fmt.Sprint(err); (c.want == "" && err != nil) || (c.want != "" && got != c.want) {
+			t.Errorf("%s: %v, want %q", c.url, err, c.want)
 		}
+		brokerURL, tlsCA = c.url, ""
+		if err := checkTLSScheme(); err != nil {
+			t.Errorf("%s without --tls-*: %v", c.url, err)
+		}
+	}
+	brokerURL, tlsCert, tlsKey, tlsCA = "tcp://broker:1883", "c.pem", "c.key", "ca.pem"
+	if err := checkTLSScheme(); err == nil || !strings.HasPrefix(err.Error(), "--tls-ca, --tls-cert, --tls-key cannot be used") {
+		t.Errorf("every --tls-* flag: %v", err)
 	}
 }
 
-// TestTLSFlagsWarningOnCommand runs a command with --tls-ca and a tcp://
-// broker: the warning is on stderr before it connects.
-func TestTLSFlagsWarningOnCommand(t *testing.T) {
-	url := startBroker(t)
-	_, ca := startTLSBroker(t)
-	_, stderr, err := run(t, nil, "publish", "--broker", url, "--tls-ca", ca, "--topic", "spBv1.0/g/NDATA/n", "--metric", "a:Int32=1")
+// recordingListener is a TCP listener that records the connections made to
+// it, and closes them. connected reports whether one was made before it is
+// called: the listener accepts them in order, so every connection made
+// before the barrier connection of connected is reported first.
+func recordingListener(t *testing.T) (addr string, connected func() bool) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(stderr, "warning: --tls-ca has no effect with a tcp:// broker URL") {
-		t.Errorf("stderr = %q", stderr)
+	accepted := make(chan string, 64)
+	go func() {
+		defer close(accepted)
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			accepted <- c.RemoteAddr().String()
+			_ = c.Close()
+		}
+	}()
+	t.Cleanup(func() { _ = ln.Close() })
+	return ln.Addr().String(), func() bool {
+		barrier, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = barrier.Close() }()
+		any := false
+		for remote := range accepted {
+			if remote == barrier.LocalAddr().String() {
+				return any
+			}
+			any = true
+		}
+		return any
+	}
+}
+
+// TestTLSFlagsRefusedBeforeConnecting runs every command that connects with
+// each --tls-* flag, given as a flag or by its variable, and a tcp:// or
+// ws:// broker URL: each exits 2 with the error before it connects, and
+// nothing connects to the broker's address. The flags name files that a
+// TLS connection could use, so only the refusal keeps a command from
+// connecting.
+func TestTLSFlagsRefusedBeforeConnecting(t *testing.T) {
+	addr, connected := recordingListener(t)
+	files := startTLSBrokers(t)
+	file := map[string]string{"tls-ca": files.ca, "tls-cert": files.cert, "tls-key": files.key}
+	for _, scheme := range []string{"tcp", "ws"} {
+		url := scheme + "://" + addr
+		secure := map[string]string{"tcp": "tls", "ws": "wss"}[scheme]
+		for _, flag := range []string{"tls-ca", "tls-cert", "tls-key"} {
+			want := "--" + flag + " cannot be used with the URL " + url + ": a " + scheme + ":// URL connects without TLS; give a " + secure + ":// URL (" + secure + "://" + addr + ") to connect with TLS"
+			for _, name := range []string{"listen", "publish", "edge", "host", "app"} {
+				t.Run(scheme+"/"+flag+"/"+name, func(t *testing.T) {
+					_, _, err := runNetwork(t, name, "--broker", url, "--"+flag, file[flag])
+					if err == nil || err.Error() != want || ExitCode(err) != ExitUsage {
+						t.Errorf("error %v (exit %d), want %q (exit %d)", err, ExitCode(err), want, ExitUsage)
+					}
+				})
+			}
+			t.Run(scheme+"/"+flag+"/variable", func(t *testing.T) {
+				t.Setenv("SPARKPLUGBCTL_"+strings.ToUpper(strings.ReplaceAll(flag, "-", "_")), file[flag])
+				_, _, err := runNetwork(t, "publish", "--broker", url)
+				if err == nil || err.Error() != want || ExitCode(err) != ExitUsage {
+					t.Errorf("error %v (exit %d), want %q", err, ExitCode(err), want)
+				}
+			})
+		}
+	}
+	if connected() {
+		t.Error("a command with a --tls-* flag connected to a broker URL without TLS")
+	}
+}
+
+// TestTLSFlagsWithTLSURL: the --tls-* flags with a tls://, ssl:// or wss://
+// broker URL are not refused; every command connects with TLS.
+func TestTLSFlagsWithTLSURL(t *testing.T) {
+	b := startTLSBrokers(t)
+	for scheme, url := range map[string]string{"tls": "tls://" + b.tcpAddr, "ssl": "ssl://" + b.tcpAddr, "wss": "wss://" + b.wsAddr + "/mqtt"} {
+		for _, name := range []string{"listen", "publish", "edge", "host", "app"} {
+			t.Run(scheme+"/"+name, func(t *testing.T) {
+				_, stderr, err := runNetwork(t, name, "--broker", url, "--tls-ca", b.ca, "--tls-cert", b.cert, "--tls-key", b.key)
+				if err != nil {
+					t.Fatalf("%v\n%s", err, stderr)
+				}
+			})
+		}
 	}
 }
 

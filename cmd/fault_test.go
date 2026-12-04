@@ -230,7 +230,7 @@ func TestNewTransportError(t *testing.T) {
 	if tr != nil {
 		t.Fatalf("transport = %v, want nil", tr)
 	}
-	_, _, err = run(t, nil, "listen", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key")
+	_, _, err = run(t, nil, "listen", "--broker", "tls://localhost:8883", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key")
 	if got := ExitCode(err); got != ExitInvalidInput {
 		t.Errorf("exit %d, want %d (%v)", got, ExitInvalidInput, err)
 	}

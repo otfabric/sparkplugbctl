@@ -19,7 +19,8 @@ import (
 const maxPasswordBytes = 65535
 
 // tlsSchemes are the broker URL schemes the MQTT client (Paho) connects with
-// TLS. With any other scheme it does not use the --tls-* files.
+// TLS. With any other scheme it does not use the --tls-* files, and a
+// command refuses them (checkTLSScheme).
 var tlsSchemes = map[string]bool{"ssl": true, "tls": true, "mqtts": true, "mqtt+ssl": true, "tcps": true, "wss": true}
 
 // parseBrokerURL parses a broker URL as the MQTT client does: one without
@@ -49,10 +50,14 @@ func redactURL(raw string) string {
 }
 
 // connOpts collects what a network command connects with: the broker URL,
-// the TLS files and the login. It reads --password-file, and warns on stderr
-// about a --tls-* flag that has no effect with the broker URL's scheme and
-// about a password without a username, which MQTT cannot send.
+// the TLS files and the login. It refuses a --tls-* flag with a broker URL
+// whose scheme connects without TLS (checkTLSScheme), before anything
+// connects, reads --password-file, and warns on stderr about a password
+// without a username, which MQTT cannot send.
 func connOpts(stderr io.Writer) (broker.Opts, error) {
+	if err := checkTLSScheme(); err != nil {
+		return broker.Opts{}, withExit(ExitUsage, err)
+	}
 	pw := password
 	if passwordFile != "" {
 		var err error
@@ -64,7 +69,6 @@ func connOpts(stderr io.Writer) (broker.Opts, error) {
 		_, _ = fmt.Fprintln(stderr, "warning: the password is not sent without --username: MQTT carries a password only with a username")
 		pw = ""
 	}
-	warnTLSScheme(stderr)
 	return broker.Opts{
 		BrokerURL: brokerURL,
 		ClientID:  clientID,
@@ -76,25 +80,43 @@ func connOpts(stderr io.Writer) (broker.Opts, error) {
 	}, nil
 }
 
-// warnTLSScheme writes a warning on stderr for each --tls-* flag that is set
-// while the broker URL's scheme connects without TLS.
-func warnTLSScheme(stderr io.Writer) {
+// checkTLSScheme refuses the --tls-* flags (or their SPARKPLUGBCTL_TLS_*
+// variables) with a broker URL whose scheme connects without TLS: such a
+// command would send its login and messages in clear while TLS was asked
+// for. The error names the flags, the URL and its TLS form. A broker URL
+// that does not parse is left to the MQTT client, which refuses it.
+func checkTLSScheme() error {
 	var set []string
-	for _, f := range []struct{ name, value string }{{"tls-cert", tlsCert}, {"tls-key", tlsKey}, {"tls-ca", tlsCA}} {
+	for _, f := range []struct{ name, value string }{{"--tls-ca", tlsCA}, {"--tls-cert", tlsCert}, {"--tls-key", tlsKey}} {
 		if f.value != "" {
 			set = append(set, f.name)
 		}
 	}
 	if len(set) == 0 {
-		return
+		return nil
 	}
 	u, err := parseBrokerURL(brokerURL)
-	if err != nil || tlsSchemes[u.Scheme] {
-		return
+	if err == nil && !tlsSchemes[u.Scheme] {
+		return tlsSchemeError(set, u)
 	}
-	for _, name := range set {
-		_, _ = fmt.Fprintf(stderr, "warning: --%s has no effect with a %s:// broker URL, which connects without TLS; TLS needs tls://, ssl://, mqtts:// or wss://\n", name, u.Scheme)
+	return nil
+}
+
+// tlsSchemeError is the error of checkTLSScheme for the flags set and the
+// broker URL u, which connects without TLS.
+func tlsSchemeError(set []string, u *url.URL) error {
+	secure := "tls"
+	if u.Scheme == "ws" {
+		secure = "wss"
 	}
+	give := "give a " + secure + ":// URL"
+	if u.Host != "" {
+		s := *u
+		s.Scheme = secure
+		give += " (" + s.Redacted() + ")"
+	}
+	return fmt.Errorf("%s cannot be used with the URL %s: a %s:// URL connects without TLS; %s to connect with TLS",
+		strings.Join(set, ", "), redactURL(brokerURL), u.Scheme, give)
 }
 
 // readPassword reads the password of --password-file: the whole file but
