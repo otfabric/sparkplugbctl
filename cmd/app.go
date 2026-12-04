@@ -39,8 +39,8 @@ func init() {
 }
 
 func runApp(cmd *cobra.Command, args []string) error {
-	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
-	opts, err := connOpts(stderr)
+	stdout, rawStderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
+	opts, err := connOpts(rawStderr)
 	if err != nil {
 		return err
 	}
@@ -54,7 +54,11 @@ func runApp(cmd *cobra.Command, args []string) error {
 		cid = randomClientID("app")
 	}
 
+	// Standard output and standard error are written by printers of their
+	// own, so that the transport's goroutine never waits for them.
+	stderr := newPrinter(rawStderr, stderrGap, nil)
 	out := newEventWriter(stdout)
+	defer closeStreams(out, stderr)
 	cfg := app.Config{
 		BrokerURL: brokerURL,
 		ClientID:  cid,
@@ -66,7 +70,7 @@ func runApp(cmd *cobra.Command, args []string) error {
 				return
 			}
 			if jsonOut {
-				out.report(printJSON(stdout, "NBIRTH", groupID, nodeID, "", metrics))
+				out.report(printJSON(out.w, "NBIRTH", groupID, nodeID, "", metrics))
 			} else {
 				ts := time.Now().Format(time.RFC3339)
 				out.printf("%s  [NBIRTH] %s/%s (%d metrics)\n", ts, output.Escape(groupID), output.Escape(nodeID), len(metrics))
@@ -77,7 +81,7 @@ func runApp(cmd *cobra.Command, args []string) error {
 				return
 			}
 			if jsonOut {
-				out.report(printJSON(stdout, "DBIRTH", groupID, nodeID, deviceID, metrics))
+				out.report(printJSON(out.w, "DBIRTH", groupID, nodeID, deviceID, metrics))
 			} else {
 				ts := time.Now().Format(time.RFC3339)
 				out.printf("%s  [DBIRTH] %s/%s/%s (%d metrics)\n", ts, output.Escape(groupID), output.Escape(nodeID), output.Escape(deviceID), len(metrics))
@@ -88,7 +92,7 @@ func runApp(cmd *cobra.Command, args []string) error {
 				return
 			}
 			if jsonOut {
-				out.report(printJSON(stdout, "NDATA", groupID, nodeID, "", metrics))
+				out.report(printJSON(out.w, "NDATA", groupID, nodeID, "", metrics))
 			} else {
 				ts := time.Now().Format(time.RFC3339)
 				out.printf("%s  [NDATA]  %s/%s (%d metrics)\n", ts, output.Escape(groupID), output.Escape(nodeID), len(metrics))
@@ -99,7 +103,7 @@ func runApp(cmd *cobra.Command, args []string) error {
 				return
 			}
 			if jsonOut {
-				out.report(printJSON(stdout, "DDATA", groupID, nodeID, deviceID, metrics))
+				out.report(printJSON(out.w, "DDATA", groupID, nodeID, deviceID, metrics))
 			} else {
 				ts := time.Now().Format(time.RFC3339)
 				out.printf("%s  [DDATA]  %s/%s/%s (%d metrics)\n", ts, output.Escape(groupID), output.Escape(nodeID), output.Escape(deviceID), len(metrics))
@@ -110,7 +114,7 @@ func runApp(cmd *cobra.Command, args []string) error {
 				return
 			}
 			if jsonOut {
-				out.report(printJSON(stdout, "NDEATH", groupID, nodeID, "", nil))
+				out.report(printJSON(out.w, "NDEATH", groupID, nodeID, "", nil))
 			} else {
 				ts := time.Now().Format(time.RFC3339)
 				out.printf("%s  [NDEATH] %s/%s\n", ts, output.Escape(groupID), output.Escape(nodeID))
@@ -121,7 +125,7 @@ func runApp(cmd *cobra.Command, args []string) error {
 				return
 			}
 			if jsonOut {
-				out.report(printJSON(stdout, "DDEATH", groupID, nodeID, deviceID, nil))
+				out.report(printJSON(out.w, "DDEATH", groupID, nodeID, deviceID, nil))
 			} else {
 				ts := time.Now().Format(time.RFC3339)
 				out.printf("%s  [DDEATH] %s/%s/%s\n", ts, output.Escape(groupID), output.Escape(nodeID), output.Escape(deviceID))

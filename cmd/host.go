@@ -35,8 +35,8 @@ func init() {
 }
 
 func runHost(cmd *cobra.Command, args []string) error {
-	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
-	opts, err := connOpts(stderr)
+	stdout, rawStderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
+	opts, err := connOpts(rawStderr)
 	if err != nil {
 		return err
 	}
@@ -50,7 +50,11 @@ func runHost(cmd *cobra.Command, args []string) error {
 		cid = fmt.Sprintf("sparkplugbctl-host-%s", hostID)
 	}
 
+	// Standard output and standard error are written by printers of their
+	// own, so that the transport's goroutine never waits for them.
+	stderr := newPrinter(rawStderr, stderrGap, nil)
 	out := newEventWriter(stdout)
+	defer closeStreams(out, stderr)
 	cfg := host.Config{
 		HostID:    hostID,
 		BrokerURL: brokerURL,

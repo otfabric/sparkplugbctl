@@ -266,6 +266,16 @@ edge node that is already offline is not printed: the will that the broker
 publishes after an MQTT 5.0 edge node's own NDEATH and its DISCONNECT with
 reason code 0x04 (Sparkplug B 3.0, 6.4.25), or the same NDEATH delivered twice.
 
+`host` and `app` print on goroutines of their own: the MQTT client handles the
+messages of every edge node, and reads the answers to its keepalive, on one
+goroutine, which must not wait for a standard output that does not keep up (a
+pipe whose reader stopped, a paused terminal). Up to 1024 lines wait for
+standard output, and as many for standard error; a line beyond that is dropped,
+and `dropped <n> events: standard output did not keep up` (with `--json`, a
+`DROPPED` line, see [docs/json-output.md](docs/json-output.md)) comes before
+the next line printed. When the command stops it waits at most 2 s for each,
+and stderr names the events that were not printed.
+
 ### app
 
 Run a Sparkplug B application that subscribes to all Sparkplug B traffic and

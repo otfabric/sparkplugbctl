@@ -114,15 +114,20 @@ func outputError(err error) error {
 }
 
 // eventWriter writes the events of host and app to stdout from the
-// library's callbacks. The first write that fails is sent on failed, so that
-// the command ends with exit 10 instead of running on without output.
+// library's callbacks, through a printer, so that no callback waits for the
+// output. The first write that fails is sent on failed, so that the command
+// ends with exit 10 instead of running on without output.
 type eventWriter struct {
-	w      io.Writer
+	w      io.Writer // p
+	p      *printer
 	failed chan error
 }
 
 func newEventWriter(w io.Writer) *eventWriter {
-	return &eventWriter{w: w, failed: make(chan error, 1)}
+	e := &eventWriter{failed: make(chan error, 1)}
+	e.p = newPrinter(w, stdoutGap(jsonOut), func(err error) { e.report(0, err) })
+	e.w = e.p
+	return e
 }
 
 func (e *eventWriter) printf(format string, args ...any) {
