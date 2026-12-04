@@ -30,7 +30,7 @@ Sparkplug B runs over MQTT and relies on the broker for authentication, authoriz
 
 - **Use `sparkplugbctl` only on brokers and networks you own or are authorized to access**
 - Use a `tls://` or `ssl://` broker URL where the broker supports it (`mqtts://`, `wss://`, `mqtt+ssl://` and `tcps://` connect with TLS too). `--tls-ca` sets the CA that verifies the broker, with or without a client certificate; without it the system roots are used. A client certificate needs both `--tls-cert` and `--tls-key`: one of them alone has no effect
-- The `--tls-*` files are used only with one of those schemes. With a `tcp://`, `mqtt://`, `ws://` or `unix://` broker URL, or one without a scheme, the connection, and the username and password with it, is not encrypted, whatever `--tls-*` says: each command that connects prints a warning on stderr naming the flag and the scheme, and connects without TLS
+- The `--tls-*` files are used only with one of those schemes. A `--tls-*` flag (or its `SPARKPLUGBCTL_TLS_*` variable) with a `tcp://`, `mqtt://`, `ws://` or `unix://` broker URL, or one without a scheme, is refused with exit code 2 before anything connects, so a command given TLS files never sends its username, password or messages in clear (since v0.9.0; before, it printed a warning and connected without TLS). Without `--tls-*` flags those URLs connect without TLS, and the username and password with them are not encrypted
 
 ### Credential Handling
 

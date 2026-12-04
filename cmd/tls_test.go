@@ -28,6 +28,19 @@ import (
 // startTLSBroker serves TLS with a certificate from a private CA and returns
 // the broker URL and the path of the CA certificate.
 func startTLSBroker(t *testing.T) (string, string) {
+	b := startTLSBrokers(t)
+	return "tls://" + b.tcpAddr, b.ca
+}
+
+// tlsBrokers is a broker that serves MQTT over TLS on tcpAddr and over
+// WebSocket with TLS on wsAddr, with a certificate from the private CA in
+// the file ca, and a client certificate and key of that CA in cert and key.
+type tlsBrokers struct {
+	tcpAddr, wsAddr string
+	ca, cert, key   string
+}
+
+func startTLSBrokers(t *testing.T) tlsBrokers {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -59,32 +72,61 @@ func startTLSBroker(t *testing.T) (string, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	caPath := filepath.Join(t.TempDir(), "ca.pem")
-	caPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER})
-	if err := os.WriteFile(caPath, caPEM, 0o600); err != nil {
-		t.Fatal(err)
+	client := &x509.Certificate{
+		SerialNumber: big.NewInt(3),
+		Subject:      pkix.Name{CommonName: "sparkplugbctl-test-client"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 	}
-
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	clientDER, err := x509.CreateCertificate(rand.Reader, client, ca, &key.PublicKey, key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	addr := ln.Addr().String()
-	_ = ln.Close()
+	keyDER, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	write := func(name, typ string, der []byte) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, pem.EncodeToMemory(&pem.Block{Type: typ, Bytes: der}), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	b := tlsBrokers{
+		ca:   write("ca.pem", "CERTIFICATE", caDER),
+		cert: write("client.pem", "CERTIFICATE", clientDER),
+		key:  write("client.key", "EC PRIVATE KEY", keyDER),
+	}
+	freeAddr := func() string {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = ln.Close() }()
+		return ln.Addr().String()
+	}
+	b.tcpAddr, b.wsAddr = freeAddr(), freeAddr()
 
 	srv := mochi.New(&mochi.Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err := srv.AddHook(new(auth.AllowHook), nil); err != nil {
 		t.Fatal(err)
 	}
 	tlsCfg := &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{leafDER}, PrivateKey: key}}}
-	if err := srv.AddListener(listeners.NewTCP(listeners.Config{ID: "tls", Address: addr, TLSConfig: tlsCfg})); err != nil {
+	if err := srv.AddListener(listeners.NewTCP(listeners.Config{ID: "tls", Address: b.tcpAddr, TLSConfig: tlsCfg})); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.AddListener(listeners.NewWebsocket(listeners.Config{ID: "wss", Address: b.wsAddr, TLSConfig: tlsCfg})); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.Serve(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { closeBroker(srv) })
-	return "tls://" + addr, caPath
+	return b
 }
 
 // Regression: --tls-ca was ignored without a client certificate, so a broker

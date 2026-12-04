@@ -5,7 +5,7 @@ sparkplugbctl's exit codes are a script-facing contract (`cmd/exit.go`). They fo
 | Code | Kind | Meaning |
 |------|------|---------|
 | 0 | ok | Success. `listen`, `host`, `app` and `edge` also exit 0 when stopped with Ctrl-C or SIGTERM |
-| 2 | usage | Unknown command or flag, missing required flag, an invalid `SPARKPLUGBCTL_*` value, the password given both as `--password` and `--password-file` (or both variables) |
+| 2 | usage | Unknown command or flag, missing required flag, an invalid `SPARKPLUGBCTL_*` value, the password given both as `--password` and `--password-file` (or both variables), a `--tls-*` flag (or its variable) with a broker URL that connects without TLS (nothing was sent) |
 | 3 | invalid_input | An unreadable input, TLS or password file, a payload that does not decode, a `decode` input above `--max-payload`, a metric that does not parse, an `edge --interval` that is not more than 0, an `edge --group`, `--node` or `--device` that is not a Sparkplug ID (empty, not valid UTF-8, or with `/`, `+` or `#`), a `publish --topic` with a wildcard or a `--seq` above 255, an invalid configuration |
 | 4 | transport | Connecting, subscribing or publishing failed |
 | 5 | timeout | A deadline passed |

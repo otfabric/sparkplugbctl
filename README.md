@@ -119,8 +119,11 @@ password. MQTT carries a password only with a username: a password without
 
 The `--tls-*` files are used with a `tls://`, `ssl://`, `mqtts://` or `wss://`
 broker URL (also `mqtt+ssl://` and `tcps://`). With any other scheme, or none,
-the connection is not encrypted and the files have no effect: a warning on
-stderr names each such flag and the scheme. A password in the user
+the connection would not be encrypted: a `--tls-*` flag (or its
+`SPARKPLUGBCTL_TLS_*` variable) together with such a URL is refused with exit
+code 2 before anything connects, and the error names the flags, the URL and
+its TLS form (since v0.9.0). For TLS give a TLS URL; for a connection
+without TLS leave the `--tls-*` flags and their variables unset. A password in the user
 information of `--broker` (`tcp://user:pass@host:1883`) is used to log in,
 and printed as `xxxxx`.
 

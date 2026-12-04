@@ -105,7 +105,7 @@ func TestPublishErrors(t *testing.T) {
 	cases := map[string][]string{
 		"missing topic": {"publish"},
 		"bad metric":    {"publish", "--topic", "t", "--metric", "bad"},
-		"tls":           {"publish", "--topic", "t", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key"},
+		"tls":           {"publish", "--topic", "t", "--broker", "tls://localhost:8883", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key"},
 		"connect":       {"publish", "--topic", "t", "--broker", deadBroker},
 	}
 	for name, args := range cases {
@@ -179,7 +179,7 @@ func TestListenState(t *testing.T) {
 }
 
 func TestListenErrors(t *testing.T) {
-	if _, _, err := run(t, nil, "listen", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key"); err == nil {
+	if _, _, err := run(t, nil, "listen", "--broker", "tls://localhost:8883", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key"); err == nil {
 		t.Error("want TLS error")
 	}
 	if _, _, err := run(t, nil, "listen", "--broker", deadBroker, "--client-id", "x"); err == nil {
@@ -211,7 +211,7 @@ func TestHost(t *testing.T) {
 func TestHostErrors(t *testing.T) {
 	cases := map[string][]string{
 		"missing host-id": {"host"},
-		"tls":             {"host", "--host-id", "h", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key"},
+		"tls":             {"host", "--host-id", "h", "--broker", "tls://localhost:8883", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key"},
 		"connect":         {"host", "--host-id", "h", "--client-id", "c", "--broker", deadBroker},
 	}
 	for name, args := range cases {
@@ -270,7 +270,7 @@ func TestApp(t *testing.T) {
 }
 
 func TestAppErrors(t *testing.T) {
-	if _, _, err := run(t, nil, "app", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key"); err == nil {
+	if _, _, err := run(t, nil, "app", "--broker", "tls://localhost:8883", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key"); err == nil {
 		t.Error("want TLS error")
 	}
 	if _, _, err := run(t, nil, "app", "--broker", deadBroker, "--client-id", "c"); err == nil {
@@ -390,7 +390,7 @@ func TestEdgeErrors(t *testing.T) {
 	url := startBroker(t)
 	cases := map[string][]string{
 		"missing group": {"edge", "--node", "n"},
-		"tls":           {"edge", "--group", "g", "--node", "n", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key"},
+		"tls":           {"edge", "--group", "g", "--node", "n", "--broker", "tls://localhost:8883", "--tls-cert", "/nope.crt", "--tls-key", "/nope.key"},
 		"connect":       {"edge", "--group", "g", "--node", "n", "--client-id", "c", "--broker", deadBroker},
 		"bad metric":    {"edge", "--group", "g", "--node", "n", "--broker", url, "--metric", "bad"},
 	}
