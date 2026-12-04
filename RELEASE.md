@@ -1,5 +1,26 @@
 # sparkplugbctl Releases
 
+## v0.10.0
+
+**Date:** 2026-12-04
+**Previous release:** v0.9.0
+
+`host` and `app` print on goroutines of their own, so that a standard output or standard error that does not keep up no longer holds up the MQTT client: before, it stopped handling the messages of every edge node and reading the answers to its keepalive, the connection was lost, and for `host` the broker published the host's offline STATE. Still built on go-sparkplugb v0.10.1.
+
+### Breaking
+
+- **`host` and `app` drop events that standard output does not take in time.** Up to 1024 events wait for standard output, and up to 1024 lines (the `[INFO]`, `[WARN]` and status lines) for standard error; a line beyond that is dropped. `dropped <n> events: standard output did not keep up` comes before the next event printed (with `app --json` a line `{"timestamp":…,"type":"DROPPED","dropped":<n>}`), and `[WARN]  dropped <n> lines: standard error did not keep up` on standard error. When the command stops it waits at most 2 s for each, and stderr names the events that were not printed (`<n> events not printed: standard output did not keep up`). Before, every event was printed, and a standard output that did not keep up stopped the command's MQTT client. Who notices: a consumer of the output that reads slower than events arrive. The exit codes are unchanged; a standard output that fails still ends the command with exit 10.
+
+### Documentation
+
+- README.md and docs/json-output.md: the queues, the dropped events and their `DROPPED` line.
+
+### Tests
+
+- `TestC08BlockingStandardOutput` (`host`, `app`, `app --json`): with standard output taking nothing, NBIRTH and 2000 NDATA of edge node A, then NBIRTH and NDATA of edge node B, are all handled within 5 s; once standard output takes the output again, edge node B's next NDATA is printed, after the notice of the dropped events. Against v0.9.0 it fails: the transport's goroutine waits for standard output. `TestC11BoundedShutdown`: `host` and `app` stop within their bounds while standard output takes nothing, and name the events not printed. `TestPrinterDropsAfterTheLastRecord`, `TestPrinterWriteFailure`.
+
+---
+
 ## v0.9.0
 
 **Date:** 2026-12-04

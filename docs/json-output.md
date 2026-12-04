@@ -88,6 +88,16 @@ of an MQTT 5.0 edge node, has no line):
 | `device_id` | string | Omitted for node events |
 | `metrics` | number | How many metrics the message carried, not the metrics; omitted when 0 |
 
+When standard output does not keep up, events that do not fit in the queue of
+1024 are dropped, and one line reports them before the next event printed, or
+when the command stops:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `timestamp` | string | When it was printed |
+| `type` | string | `DROPPED` |
+| `dropped` | number | How many events were not printed |
+
 ## `version`
 
 One compact object on one line, the keys always present and in this order:
