@@ -1,5 +1,18 @@
 # sparkplugbctl Releases
 
+## v0.12.1
+
+**Date:** 2026-12-05
+**Previous release:** v0.12.0
+
+Built on go-sparkplugb v0.14.0 (was v0.13.0) (go-sparkplugb RELEASE.md, v0.14.0). No command, flag, exit code or output format changes.
+
+### Changed
+
+- go-sparkplugb v0.14.0. Its one behaviour change, a bound on how long an edge node's walk to another server waits for `RetryPolicy.ShouldRetry`, does not reach the tool: `edge` sets no `RetryPolicy`, and the default, `ExponentialBackoff{}`, answers at once. The tool does not use the `mqtt5` module.
+
+---
+
 ## v0.12.0
 
 **Date:** 2026-12-05
