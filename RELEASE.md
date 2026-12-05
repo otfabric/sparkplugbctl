@@ -1,5 +1,18 @@
 # sparkplugbctl Releases
 
+## v0.12.2
+
+**Date:** 2026-12-05
+**Previous release:** v0.12.1
+
+Built on go-sparkplugb v0.15.0 (was v0.14.0) (go-sparkplugb RELEASE.md, v0.15.0). No command, flag, exit code or output format changes.
+
+### Changed
+
+- go-sparkplugb v0.15.0. Its behaviour changes do not reach the tool: it sets no `DecisionTimeout` (the new upper bound) and no `RetryPolicy` (a configured policy that gives no answer now stops the walk; without one, `ExponentialBackoff{}` decides as before), does not call `Close` from a callback, and uses `PahoTransport`, which the change in how the runtime recognises its transport does not affect. The new `DeliveryStats` fields are not read. The tool does not use the `mqtt5` module.
+
+---
+
 ## v0.12.1
 
 **Date:** 2026-12-05
