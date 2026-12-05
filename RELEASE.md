@@ -1,5 +1,34 @@
 # sparkplugbctl Releases
 
+## v0.12.0
+
+**Date:** 2026-12-05
+**Previous release:** v0.11.0
+
+Built on go-sparkplugb v0.13.0 (was v0.12.0). The library bounds the queue of its delivery worker by the bytes of the messages it holds as well as by their number, runs no application code on the MQTT client's goroutine, and bounds the wait of `Disconnect` and `Close` for a publish on its way to the transport (go-sparkplugb RELEASE.md, v0.13.0). No command, flag, exit code or JSON field is added or changed.
+
+### Breaking
+
+Behaviour only, of `edge`, `host` and `app`, from go-sparkplugb (its RELEASE.md, v0.13.0):
+
+- **At most 16 MiB of message payload waits for the delivery worker** (`sparkplugb.MaxQueuedNotificationBytes`), as well as at most 1024 callbacks. Beyond it, `edge` does not print `NCMD received` or `DCMD for` for a command it could not hand over, and `host` and `app` do not print the message, which the library counts, requesting a rebirth of the edge node. A message larger than 16 MiB on its own is still delivered when nothing is queued. Who notices: `edge` with a standard error that does not keep up while large commands arrive. `host` and `app` print on goroutines of their own (v0.10.0), so their callbacks return at once and the queue stays short. Before, up to 1024 messages waited whatever their size.
+
+The decision lanes of go-sparkplugb v0.13.0 do not apply: the tool sets no `AuthorizeCommand`, `AuthorizeNode` or `SessionChecksFor`, so the messages of every edge node are still applied in the order they arrive.
+
+### Security
+
+- GHSA-j56h-h672-fjcc (go-sparkplugb) is fixed through the dependency: the delivery worker's queue is bounded by payload bytes, so large messages that arrive while a callback is slow no longer accumulate up to the count bound. sparkplugbctl v0.11.0 is the release built on an affected go-sparkplugb (v0.12.0).
+
+### Changed
+
+- go-sparkplugb v0.13.0 (was v0.12.0).
+
+### Tests
+
+- `TestC05EdgeCommandsBoundedByBytes`: with standard error taking nothing, `edge` receives an NCMD and then 100 NCMDs of 256 KiB each; once standard error takes the output again, exactly the commands that fit in `sparkplugb.MaxQueuedNotificationBytes` are printed, then the NCMD sent after them. Against go-sparkplugb v0.12.0 all 100 are printed.
+
+---
+
 ## v0.11.0
 
 **Date:** 2026-12-05

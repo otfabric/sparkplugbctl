@@ -161,14 +161,23 @@ func start(ctx context.Context, stdin io.Reader, args ...string) *result {
 // startOut starts the command line with stdout written to out, or to the
 // result's buffer when out is nil.
 func startOut(ctx context.Context, stdin io.Reader, out io.Writer, args ...string) *result {
+	return startStreams(ctx, stdin, out, nil, args...)
+}
+
+// startStreams starts the command line with stdout written to out and
+// stderr to errOut, or to the result's buffers when they are nil.
+func startStreams(ctx context.Context, stdin io.Reader, out, errOut io.Writer, args ...string) *result {
 	resetFlags(rootCmd)
 	r := &result{stdout: &syncBuffer{}, stderr: &syncBuffer{}, done: make(chan error, 1)}
 	rootCmd.SetArgs(args)
 	if out == nil {
 		out = r.stdout
 	}
+	if errOut == nil {
+		errOut = r.stderr
+	}
 	rootCmd.SetOut(out)
-	rootCmd.SetErr(r.stderr)
+	rootCmd.SetErr(errOut)
 	if stdin == nil {
 		stdin = strings.NewReader("")
 	}
