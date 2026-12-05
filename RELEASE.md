@@ -1,5 +1,26 @@
 # sparkplugbctl Releases
 
+## v0.11.0
+
+**Date:** 2026-12-05
+**Previous release:** v0.10.0
+
+Built on go-sparkplugb v0.12.0 (was v0.10.1). The library now runs the tools' callbacks, its metrics and its log entries on a delivery worker of its own instead of the MQTT client's goroutine, and bounds `Close` (go-sparkplugb RELEASE.md, v0.10.2 to v0.12.0). No command, flag, exit code or JSON field is added or changed.
+
+### Breaking
+
+Behaviour only, of `edge`, `host` and `app`, from go-sparkplugb (its RELEASE.md, v0.11.0 and v0.12.0):
+
+- **A callback that does not keep up no longer holds the MQTT connection.** The messages of the edge nodes are decoded and applied on the client's goroutine and handed to the delivery worker, so the keep-alive goes on and the broker no longer publishes the tool's will while the tool's own output is slow. What the tool prints for a message can come after later messages have been applied.
+- **At most 1024 callbacks wait for the delivery worker.** Beyond that, `host` and `app` do not print the message, the library counts it and requests a rebirth of the edge node, whose NBIRTH gives the tool its state again; `edge` reports a command it could not hand over as dropped. Before, every message waited for the one before it.
+- **When the tool stops, `Close` hands what is queued to the delivery worker for at most `sparkplugb.MaxCloseDrain`** and then returns; what is left is dropped and counted. Together with the tool's own bound on standard output and standard error (v0.10.0), stopping no longer waits for a callback without bound.
+
+### Changed
+
+- go-sparkplugb v0.12.0 (was v0.10.1).
+
+---
+
 ## v0.10.0
 
 **Date:** 2026-12-04
