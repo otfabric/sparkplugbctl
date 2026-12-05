@@ -1,5 +1,18 @@
 # sparkplugbctl Releases
 
+## v0.12.3
+
+**Date:** 2026-12-05
+**Previous release:** v0.12.2
+
+Built on go-sparkplugb v0.16.0 (was v0.15.0) (go-sparkplugb RELEASE.md, v0.16.0). No command, flag, exit code or output format changes.
+
+### Changed
+
+- go-sparkplugb v0.16.0, which fixes GHSA-gfp4-rphr-5g4f in `host` and `app`. Its behaviour change does not reach the tool: `host` and `app` keep a tracked edge node whose NBIRTH finds no room for a decision of `AuthorizeNode` or `SessionChecksFor`, and the tool sets neither, so its messages need no decision. The tool does not use the `mqtt5` module (mqtt5/v0.6.0, released alongside, fixes GHSA-87x3-q2jh-c4xf).
+
+---
+
 ## v0.12.2
 
 **Date:** 2026-12-05
