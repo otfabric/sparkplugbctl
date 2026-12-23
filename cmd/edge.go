@@ -92,8 +92,8 @@ func runEdge(cmd *cobra.Command, args []string) error {
 	}
 
 	// The node is Online once connected, or, with a primary host, once that
-	// host's STATE is online; the births follow each time. OnState runs with
-	// the node's lock held, so it only signals.
+	// host's STATE is online; the births follow each time. OnState runs on
+	// the runtime's delivery worker, so it only signals.
 	online := make(chan struct{}, 1)
 	cfg := edge.Config{
 		GroupID:       edgeGroup,

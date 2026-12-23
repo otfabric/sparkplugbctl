@@ -1,5 +1,18 @@
 # sparkplugbctl Releases
 
+## v0.12.4
+
+**Date:** 2026-12-23
+**Previous release:** v0.12.3
+
+Built on go-sparkplugb v0.17.0 (was v0.16.0) (go-sparkplugb RELEASE.md, v0.17.0). No command, flag, exit code or output format changes.
+
+### Changed
+
+- go-sparkplugb v0.17.0. Its behaviour changes concern the callbacks for security-relevant facts, `Metrics` and `DeliveryStats`, none of which the tool uses; the callbacks it does use stay on one goroutine, in order. The tool's memory no longer grows while messages arrive faster than they are printed.
+- The repository follows otfabric/engineering policy 1.11 (was 1.9).
+
+---
 ## v0.12.3
 
 **Date:** 2026-12-05
